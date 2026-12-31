@@ -1,0 +1,56 @@
+:root {
+  --bg: #f5f6f8; --card: #fff; --line: #e6e8ec; --txt: #1f2937; --mut: #6b7280;
+  --acc: #16a34a; --acc-soft: #e8f6ee; --bad: #dc2626; --bad-soft: #fdecec; --gold: #d99a06;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.45 system-ui, -apple-system, 'Segoe UI', sans-serif; background: var(--bg); color: var(--txt); }
+header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .7rem 1rem; background: #fff; border-bottom: 1px solid var(--line); }
+h1 { margin: 0; font-size: 1.25rem; color: var(--acc); }
+h2 { margin: 0 0 .8rem; font-size: 1.05rem; }
+main { max-width: 760px; margin: 0 auto; padding: 1rem 1rem 6rem; }
+
+nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; display: flex; background: #fff; border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+nav button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: .1rem; padding: .5rem .1rem; background: none; border: 0; color: var(--mut); font-size: .68rem; cursor: pointer; }
+nav button span { font-size: 1.25rem; line-height: 1; filter: grayscale(1); opacity: .7; }
+nav button.on { color: var(--acc); font-weight: 600; }
+nav button.on span { filter: none; opacity: 1; }
+
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 1rem; margin-bottom: 1rem; box-shadow: 0 1px 2px rgba(16, 24, 40, .04); }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: .55rem .4rem; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+th:first-child, td:first-child { text-align: left; }
+th { color: var(--mut); font-weight: 500; font-size: .78rem; }
+
+button, select, input { font: inherit; color: inherit; }
+.btn { background: var(--acc); color: #fff; border: 0; border-radius: 10px; padding: .6rem 1.1rem; font-weight: 600; cursor: pointer; }
+.btn:active { filter: brightness(.92); }
+.btn.sec { background: #eef0f3; color: var(--txt); }
+.btn.del { background: #fff; color: var(--bad); border: 1px solid #f3b4b4; }
+.btn.sm { padding: .3rem .7rem; font-size: .85rem; }
+input, select { background: #fff; border: 1px solid #d5d9e0; border-radius: 10px; padding: .55rem .7rem; min-height: 42px; }
+input:focus, select:focus { outline: 2px solid var(--acc-soft); border-color: var(--acc); }
+input[type=number] { width: 5.5rem; }
+input[type=checkbox], input[type=radio] { min-height: 0; width: 1.1rem; height: 1.1rem; accent-color: var(--acc); }
+label { display: inline-flex; align-items: center; gap: .4rem; }
+.field { display: flex; flex-direction: column; align-items: flex-start; gap: .2rem; font-size: .85rem; color: var(--mut); }
+.row { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; margin: .5rem 0; }
+.row .grow { flex: 1; }
+
+.mut { color: var(--mut); font-size: .9rem; }
+.out { color: var(--mut); text-decoration: line-through; }
+.crown { color: var(--gold); }
+.bad { color: var(--bad); } .ok { color: var(--acc); }
+.chip { background: #fff; border: 1px solid #d5d9e0; border-radius: 2rem; padding: .35rem .9rem; cursor: pointer; }
+.chip:has(input:checked) { background: var(--acc-soft); border-color: var(--acc); color: #0f6b32; font-weight: 600; }
+.badge { font-size: .78rem; background: var(--bg); color: var(--mut); padding: .25rem .65rem; border-radius: 2rem; white-space: nowrap; }
+.badge.ok { background: var(--acc-soft); color: #0f6b32; }
+.badge.bad { background: var(--bad-soft); }
+.low td { opacity: .55; }
+.notice { background: #fff8e6; border: 1px solid #f3dc9b; border-radius: 12px; padding: .8rem 1rem; margin-bottom: 1rem; }
+.pay { display: flex; align-items: center; justify-content: space-between; padding: .6rem 0; border-bottom: 1px solid var(--line); }
+.pay:last-child { border-bottom: 0; }
+.amt { font-weight: 700; }
+#preview { min-height: 1.4rem; margin: .4rem 0; }
+#toast { position: fixed; bottom: 5rem; left: 50%; transform: translateX(-50%); background: #1f2937; color: #fff; padding: .6rem 1rem; border-radius: 10px; max-width: 90vw; z-index: 9; }

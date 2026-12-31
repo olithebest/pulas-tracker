@@ -1,0 +1,10 @@
+{
+  "name": "pulas-tracker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node tests/logic.test.js",
+    "icons": "node tests/make-icons.js",
+    "start": "python -m http.server 8080"
+  }
+}
