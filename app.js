@@ -84,7 +84,7 @@ function viewRanking() {
     ${rows.length ? `<div class="scroll"><table>
       <tr><th>Jugador</th><th>Jug.</th><th>Gan.</th><th>%</th><th>Dinero</th><th>Racha</th><th>Mejor</th><th>Manos</th><th>Elim.</th><th>Re-ent.</th></tr>
       ${body}</table></div>
-      <p class="mut">Manos = veces que se acabó las cartas. Dinero = lo ganado menos lo pagado. Los jugadores con menos pulas que el mínimo aparecen atenuados al final.</p>`
+      <p class="mut">Manos = manos ganadas (se acabó las cartas). Dinero = lo ganado menos lo pagado. Los jugadores con menos pulas que el mínimo aparecen atenuados al final.</p>`
       : '<p class="mut">Todavía no hay pulas terminadas en este periodo.</p>'}
   </div>`;
 }
@@ -171,10 +171,10 @@ function viewPula(pula) {
       <div class="row"><button class="btn sm" data-act="unlimit">Sí, es amistoso: sin límite</button></div></div>` : ''}
     <form data-form="round" class="card">
       <h2>Mano ${rounds + 1}</h2>
-      <p class="mut">Marca quién se acabó las cartas y captura los puntos que le quedaron a los demás.</p>
+      <p class="mut">Marca quién ganó la mano (se acabó las cartas) y captura los puntos que le quedaron a los demás.</p>
       ${st.active.map((id) => `<div class="row"><span style="min-width:6.5rem">${esc(nameOf(id))}</span>
         <input type="number" min="0" name="d_${id}" value="0" inputmode="numeric" data-pid="${id}">
-        <label><input type="radio" name="winner" value="${id}" required> se acabó</label></div>`).join('')}
+        <label><input type="radio" name="winner" value="${id}" required> ganó</label></div>`).join('')}
       <div id="preview" class="mut"></div>
       <div class="row"><button class="btn">Guardar mano</button>
       ${pula.events.length ? '<button type="button" class="btn sec" data-act="undo">Deshacer último</button>' : ''}</div>
@@ -199,7 +199,7 @@ function viewPula(pula) {
 function eventLine(e, i) {
   if (e.type === 'reentry') return `<div>🔁 ${esc(nameOf(e.pid))} re-entra con ${e.score}</div>`;
   const parts = Object.entries(e.deltas).filter(([id, v]) => v > 0 && id !== e.winner).map(([id, v]) => `${esc(nameOf(id))} −${v}`);
-  return `<div>#${i + 1} ${e.winner ? `<b class="ok">${esc(nameOf(e.winner))} se acabó</b> · ` : ''}${parts.join(', ') || 'sin cambios'}</div>`;
+  return `<div>#${i + 1} ${e.winner ? `<b class="ok">${esc(nameOf(e.winner))} ganó</b> · ` : ''}${parts.join(', ') || 'sin cambios'}</div>`;
 }
 
 function viewHistory() {

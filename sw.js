@@ -1,4 +1,4 @@
-const CACHE = 'pulas-v3';
+const CACHE = 'pulas-v4';
 const APP = ['./', 'index.html', 'app.js', 'logic.js', 'store.js', 'config.js', 'style.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {

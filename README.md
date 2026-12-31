@@ -4,7 +4,7 @@ App web instalable (PWA) para llevar el registro de pulas. Funciona **sin intern
 
 ## Reglas implementadas
 - Todos empiezan con 100 puntos (configurable).
-- Cada mano: se marca quién se acabó las cartas (resta 0) y se capturan los puntos que le quedaron a los demás.
+- Cada mano: se marca quién **ganó** (se acabó las cartas, resta 0) y se capturan los puntos que le quedaron a los demás.
 - Quien queda con menos de 0 sale; con 0 exacto se salva. Los demás también "libran".
 - Los que salen pueden re-entrar con el puntaje del que libró con menos puntos.
 - **Límite de salidas** (por pula, 4 por defecto): a la salida número N ya no se puede re-entrar. Con 0 es amistoso, sin límite. Si alguien llega al límite, la app pregunta si la pula permite seguir y se puede quitar el límite con un toque.
@@ -23,6 +23,9 @@ npm test         # pruebas de la lógica
 2. En el celular abre `http://192.168.1.20:8080`. Si no abre, permite Python en el Firewall de Windows.
 3. Así se prueba la interfaz, pero la instalación como app y el modo sin internet solo funcionan con HTTPS (al publicar en GitHub Pages) o en `localhost`.
 4. Para ver la vista de celular en la PC: Chrome > F12 > icono de celular (Ctrl+Shift+M).
+
+## Publicar cambios
+Ver [PUBLICAR.md](./PUBLICAR.md) para subir una versión nueva a GitHub Pages.
 
 ## Publicar (gratis, con HTTPS, necesario para instalar la app)
 1. Sube esta carpeta a un repo de GitHub y activa **Settings > Pages** (rama main, carpeta raíz).
