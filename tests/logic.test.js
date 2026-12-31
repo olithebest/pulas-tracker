@@ -59,6 +59,22 @@ assert.equal(pend.length, 1);
 assert.deepEqual(settle(pend).transfers, [{ from: 'a', to: 'b', amount: 20 }]);
 assert.equal(buildRanking([{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }], [{ ...paidPula, date: '2026-03-01' }], 2026)[0].wins, 1);
 
+// "No libró": sale aunque no se capture un puntaje, y la salida cuenta y permite re-entrar.
+st = computeState(pula([{ type: 'round', winner: 'a', deltas: { b: 5 }, busted: ['c'] }]));
+assert.equal(st.out.c, true);
+assert.equal(st.out.b, false);
+assert.equal(st.scores.b, 95);
+assert.equal(st.stats.c.eliminated, 1);
+assert.equal(st.reentry.c, 95);
+assert.equal(previewRound(pula([]), 'a', { b: 5 }, ['c']).eliminated[0], 'c');
+// El ganador nunca queda fuera aunque venga marcado como no libró.
+assert.equal(computeState(pula([{ type: 'round', winner: 'a', deltas: {}, busted: ['a'] }])).out.a, false);
+// Editar una mano pasada recalcula todo lo posterior.
+const evs = [round('a', { b: 30, c: 10 }), round('b', { a: 20, c: 40 })];
+assert.deepEqual(computeState(pula(evs)).scores, { a: 80, b: 70, c: 50 });
+const fixed = [{ ...evs[0], deltas: { b: 10, c: 10 } }, evs[1]];
+assert.deepEqual(computeState(pula(fixed)).scores, { a: 80, b: 90, c: 50 });
+
 // Vista previa no modifica la pula.
 const pv = previewRound(pula([]), 'a', { a: 0, b: 150, c: 5 });
 assert.deepEqual(pv.eliminated, ['b']);

@@ -9,7 +9,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const today = () => new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD en hora local
 const money = (n) => `${n < 0 ? '−' : ''}$${Math.abs(n)}`;
 
-const ui = { tab: 'ranking', year: String(new Date().getFullYear()), minGames: 3, openId: null, status: null, loggedIn: false };
+const ui = { tab: 'ranking', year: String(new Date().getFullYear()), minGames: 3, openId: null, editIdx: null, status: null, loggedIn: false };
 let store, players = [], pulas = [];
 
 const nameOf = (id) => players.find((p) => p.id === id)?.name ?? '(borrado)';
@@ -157,9 +157,34 @@ function scoreTable(pula, st) {
   </table></div>`;
 }
 
+function roundForm(pula, index = null) {
+  const editing = index !== null;
+  const base = { ...pula, events: pula.events.slice(0, editing ? index : pula.events.length) };
+  const st = computeState(base);
+  const ev = editing ? pula.events[index] : null;
+  const number = base.events.filter((e) => e.type === 'round').length + 1;
+  const rows = st.active.map((id) => {
+    const busted = Boolean(ev?.busted?.includes(id));
+    const val = ev && ev.winner !== id && !busted && ev.deltas?.[id] != null ? ev.deltas[id] : '';
+    return `<div class="hand-row">
+      <span class="who">${esc(nameOf(id))}</span>
+      <input type="number" min="0" name="d_${id}" value="${val}" placeholder="puntos" inputmode="numeric" data-pid="${id}">
+      <label class="opt"><input type="checkbox" name="nl_${id}" ${busted ? 'checked' : ''}> No libró</label>
+      <label class="opt win"><input type="radio" name="winner" value="${id}" ${ev?.winner === id ? 'checked' : ''} required> Ganó</label>
+    </div>`;
+  }).join('');
+  return `<form data-form="round" data-index="${editing ? index : ''}" class="${editing ? 'edit-box' : 'card'}">
+    <h2>${editing ? `Editando mano ${number}` : `Mano ${number}`}</h2>
+    <p class="mut">Marca quién <b>ganó</b> la mano. A los demás escríbeles los puntos que les quedaron, o marca <b>No libró</b> si no se salvaron.</p>
+    ${rows}
+    <div id="preview" class="mut"></div>
+    <div class="row"><button class="btn">${editing ? 'Guardar cambios' : 'Guardar mano'}</button>
+    ${editing ? '<button type="button" class="btn sec" data-act="cancelEdit">Cancelar</button>' : (pula.events.length ? '<button type="button" class="btn sec" data-act="undo">Deshacer último</button>' : '')}</div>
+  </form>`;
+}
+
 function viewPula(pula) {
   const st = computeState(pula);
-  const rounds = pula.events.filter((e) => e.type === 'round').length;
   const suggested = autoWinner(st);
   const max = maxOutsOf(pula);
   const maxed = pula.players.filter((id) => st.final[id]);
@@ -169,16 +194,7 @@ function viewPula(pula) {
     ${maxed.length ? `<div class="notice">
       <b>${maxed.map((id) => esc(nameOf(id))).join(', ')}</b> ya salió ${max} veces y queda eliminado. ¿Esta pula permite seguir entrando?
       <div class="row"><button class="btn sm" data-act="unlimit">Sí, es amistoso: sin límite</button></div></div>` : ''}
-    <form data-form="round" class="card">
-      <h2>Mano ${rounds + 1}</h2>
-      <p class="mut">Marca quién ganó la mano (se acabó las cartas) y captura los puntos que le quedaron a los demás.</p>
-      ${st.active.map((id) => `<div class="row"><span style="min-width:6.5rem">${esc(nameOf(id))}</span>
-        <input type="number" min="0" name="d_${id}" value="0" inputmode="numeric" data-pid="${id}">
-        <label><input type="radio" name="winner" value="${id}" required> ganó</label></div>`).join('')}
-      <div id="preview" class="mut"></div>
-      <div class="row"><button class="btn">Guardar mano</button>
-      ${pula.events.length ? '<button type="button" class="btn sec" data-act="undo">Deshacer último</button>' : ''}</div>
-    </form>
+    ${ui.editIdx === null ? roundForm(pula) : ''}
     <div class="card"><h2>Terminar pula</h2>
       <div class="row">
         <select id="winner">${pula.players.map((id) => `<option value="${id}" ${id === (suggested ?? '') ? 'selected' : ''}>${esc(nameOf(id))}</option>`).join('')}</select>
@@ -187,19 +203,44 @@ function viewPula(pula) {
       ${suggested ? `<p class="ok">Solo queda ${esc(nameOf(suggested))} en juego.</p>` : ''}
     </div>`;
   }
+  const finishedControls = pula.finished ? `
+  <div class="card"><h2>Corregir pula</h2>
+    <p class="mut">¿Se marcó mal al ganador o se terminó por accidente?</p>
+    <div class="row">
+      <select id="winnerFix">${pula.players.map((id) => `<option value="${id}" ${id === pula.winner ? 'selected' : ''}>${esc(nameOf(id))}</option>`).join('')}</select>
+      <button class="btn" data-act="fixWinner">Cambiar ganador</button>
+    </div>
+    <div class="row"><button class="btn sec" data-act="reopenPula">↩️ Reabrir pula para seguir jugando</button></div>
+  </div>` : '';
   return `
   <div class="row"><button class="btn sec sm" data-act="back">← Volver</button>
     <span class="mut">${esc(pula.date)}${pula.finished ? ' · terminada' : ''} · apuesta ${money(stakeOf(pula))} · ${max ? `elimina a las ${max} salidas` : 'sin límite de salidas'}</span></div>
   <div class="card"><h2>Marcador</h2>${scoreTable(pula, st)}</div>
   ${controls}
-  <div class="card"><h2>Manos</h2>${pula.events.length ? pula.events.map((e, i) => eventLine(e, i)).join('') : '<p class="mut">Aún sin manos.</p>'}</div>
+  ${finishedControls}
+  <div class="card"><h2>Manos</h2>${manosList(pula)}</div>
   <button class="btn del sm" data-act="delPula" data-id="${pula.id}">Borrar pula</button>`;
 }
 
-function eventLine(e, i) {
-  if (e.type === 'reentry') return `<div>🔁 ${esc(nameOf(e.pid))} re-entra con ${e.score}</div>`;
-  const parts = Object.entries(e.deltas).filter(([id, v]) => v > 0 && id !== e.winner).map(([id, v]) => `${esc(nameOf(id))} −${v}`);
-  return `<div>#${i + 1} ${e.winner ? `<b class="ok">${esc(nameOf(e.winner))} ganó</b> · ` : ''}${parts.join(', ') || 'sin cambios'}</div>`;
+function manosList(pula) {
+  if (!pula.events.length) return '<p class="mut">Aún sin manos.</p>';
+  let n = 0;
+  return pula.events.map((e, i) => {
+    if (e.type === 'round') n++;
+    if (i === ui.editIdx && e.type === 'round') return roundForm(pula, i);
+    return eventLine(e, i, n);
+  }).join('') + '<p class="mut">Si corriges una mano, todo lo que sigue se recalcula.</p>';
+}
+
+function eventLine(e, i, n) {
+  const actions = `<span class="evt-actions">${e.type === 'round' ? `<button class="btn sec sm" data-act="editHand" data-idx="${i}">Editar</button>` : ''}<button class="btn del sm" data-act="delEvent" data-idx="${i}">Borrar</button></span>`;
+  if (e.type === 'reentry') return `<div class="pay"><span>🔁 ${esc(nameOf(e.pid))} re-entra con ${e.score}</span>${actions}</div>`;
+  const busted = new Set(e.busted ?? []);
+  const parts = [
+    ...Object.entries(e.deltas ?? {}).filter(([id, v]) => v > 0 && id !== e.winner && !busted.has(id)).map(([id, v]) => `${esc(nameOf(id))} −${v}`),
+    ...[...busted].map((id) => `<span class="bad">${esc(nameOf(id))} no libró</span>`),
+  ];
+  return `<div class="pay"><span>#${n} ${e.winner ? `<b class="ok">${esc(nameOf(e.winner))} ganó</b> · ` : ''}${parts.join(', ') || 'sin cambios'}</span>${actions}</div>`;
 }
 
 function viewHistory() {
@@ -250,35 +291,59 @@ function render() {
   renderNav();
   const views = { ranking: viewRanking, pulas: viewPulas, accounts: viewAccounts, history: viewHistory, players: viewPlayers, cloud: viewCloud };
   $('#app').innerHTML = views[ui.tab]();
+  document.querySelectorAll('[data-form="round"]').forEach(updateRoundForm);
 }
 
 // ---------- Acciones ----------
 const savePula = (p) => store.savePula(p);
 const curPula = () => pulas.find((p) => p.id === ui.openId);
 
+// Lee el formulario de mano (nueva o en edición) contra el estado previo a esa mano.
 function readRound(form, pula) {
   const fd = new FormData(form);
+  const idx = form.dataset.index === '' ? pula.events.length : Number(form.dataset.index);
+  const base = { ...pula, events: pula.events.slice(0, idx) };
   const winner = fd.get('winner');
   const deltas = {};
-  for (const id of computeState(pula).active) deltas[id] = id === winner ? 0 : Math.max(0, Number(fd.get('d_' + id)) || 0);
-  return { winner, deltas };
+  const busted = [];
+  const missing = [];
+  for (const id of computeState(base).active) {
+    if (id === winner) { deltas[id] = 0; continue; }
+    if (fd.get('nl_' + id)) { busted.push(id); continue; }
+    const raw = fd.get('d_' + id);
+    if (raw === null || raw === '') { missing.push(id); deltas[id] = 0; continue; }
+    deltas[id] = Math.max(0, Number(raw) || 0);
+  }
+  return { base, idx, winner, deltas, busted, missing };
 }
 
-document.addEventListener('input', (ev) => {
-  const form = ev.target.closest('[data-form="round"]');
+// Desactiva lo que no aplica (el ganador no captura puntos; "No libró" tampoco) y actualiza la vista previa.
+function updateRoundForm(form) {
   const pula = curPula();
   if (!form || !pula) return;
-  const { winner, deltas } = readRound(form, pula);
-  const box = $('#preview');
+  for (const row of form.querySelectorAll('.hand-row')) {
+    const won = row.querySelector('input[type=radio]').checked;
+    const nl = row.querySelector('input[type=checkbox]');
+    const pts = row.querySelector('input[type=number]');
+    if (won) nl.checked = false;
+    nl.disabled = won;
+    pts.disabled = won || nl.checked;
+  }
+  const { base, winner, deltas, busted } = readRound(form, pula);
+  const box = form.querySelector('#preview');
   if (!winner) return (box.textContent = '');
-  const pv = previewRound(pula, winner, deltas);
-  const live = computeState(pula).active.filter((id) => !pv.eliminated.includes(id));
+  const pv = previewRound(base, winner, deltas, busted);
+  const live = computeState(base).active.filter((id) => !pv.eliminated.includes(id));
   box.innerHTML =
     live.map((id) => `${esc(nameOf(id))}: <b>${pv.scores[id]}</b>`).join(' · ') +
     (pv.eliminated.length
       ? `<br><span class="bad">Salen: ${pv.eliminated.map((id) => esc(nameOf(id))).join(', ')}</span> · re-entran con ${pv.reentry[pv.eliminated[0]]}`
       : '');
-});
+}
+
+const onRoundForm = (ev) => updateRoundForm(ev.target.closest?.('[data-form="round"]'));
+document.addEventListener('input', onRoundForm);
+document.addEventListener('change', onRoundForm);
 
 document.addEventListener('click', (ev) => {
   const el = ev.target.closest('[data-act]');
@@ -286,9 +351,25 @@ document.addEventListener('click', (ev) => {
   const { act, id, pid, tab } = el.dataset;
   const pula = curPula();
 
-  if (act === 'tab') { ui.tab = tab; ui.openId = null; render(); }
-  else if (act === 'open') { ui.openId = id; render(); }
-  else if (act === 'back') { ui.openId = null; render(); }
+  if (act === 'tab') { ui.tab = tab; ui.openId = null; ui.editIdx = null; render(); }
+  else if (act === 'open') { ui.openId = id; ui.editIdx = null; render(); }
+  else if (act === 'back') { ui.openId = null; ui.editIdx = null; render(); }
+  else if (act === 'editHand') { ui.editIdx = Number(el.dataset.idx); render(); }
+  else if (act === 'cancelEdit') { ui.editIdx = null; render(); }
+  else if (act === 'delEvent' && pula) {
+    if (!confirm('¿Borrar este movimiento? Lo que sigue se recalcula.')) return;
+    const idx = Number(el.dataset.idx);
+    ui.editIdx = null;
+    run(() => savePula({ ...pula, events: pula.events.filter((_, i) => i !== idx) }));
+  } else if (act === 'fixWinner' && pula) {
+    const winner = $('#winnerFix').value;
+    if (winner === pula.winner) return toast('Ese ya es el ganador');
+    const msg = pula.paid ? 'Esta pula ya estaba pagada. Al cambiar el ganador volverá a las cuentas pendientes. ¿Continuar?' : `¿Cambiar el ganador a ${nameOf(winner)}?`;
+    if (confirm(msg)) run(() => savePula({ ...pula, winner, paid: false }));
+  } else if (act === 'reopenPula' && pula) {
+    const msg = pula.paid ? 'Esta pula ya estaba pagada. Al reabrirla saldrá de las cuentas hasta que se vuelva a terminar. ¿Continuar?' : '¿Reabrir la pula para seguir jugando?';
+    if (confirm(msg)) run(() => savePula({ ...pula, finished: false, winner: null, paid: false }));
+  }
   else if (act === 'syncNow') { store.sync().then(() => toast('Sincronizado')); }
   else if (act === 'markPaid') {
     const list = unpaid(pulas);
@@ -343,8 +424,15 @@ document.addEventListener('submit', async (ev) => {
     run(async () => { await savePula(pula); ui.openId = pula.id; });
   } else if (kind === 'round') {
     const pula = curPula();
-    const { winner, deltas } = readRound(form, pula);
-    run(() => savePula({ ...pula, events: [...pula.events, { type: 'round', winner, deltas }] }));
+    const { idx, winner, deltas, busted, missing } = readRound(form, pula);
+    if (!winner) return toast('Marca quién ganó la mano');
+    if (missing.length) return toast(`Falta capturar: ${missing.map(nameOf).join(', ')}`);
+    const event = { type: 'round', winner, deltas, busted };
+    const events = [...pula.events];
+    if (form.dataset.index === '') events.push(event);
+    else events[idx] = event;
+    ui.editIdx = null;
+    run(() => savePula({ ...pula, events }));
   } else if (kind === 'login') {
     try {
       await store.signIn(fd.get('email'), fd.get('password'));

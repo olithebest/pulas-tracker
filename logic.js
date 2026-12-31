@@ -5,9 +5,10 @@ export const DEFAULT_MAX_OUTS = 4;
 export const DEFAULT_STAKE = 20;
 
 // Eventos:
-//  {type:'round', winner:id, deltas:{id:puntosQueSeLeQuedaron}}  -> winner se acabó las cartas (resta 0)
+//  {type:'round', winner:id, deltas:{id:puntosQueSeLeQuedaron}, busted:[ids]}
+//     winner ganó la mano (resta 0); los de `busted` no libraron y salen sin importar sus puntos.
 //  {type:'reentry', pid, score}
-// Regla: quien queda con puntaje negativo sale; con 0 exacto se salva ("libra").
+// Regla: quien queda con puntaje negativo (o no libró) sale; con 0 exacto se salva ("libra").
 // Los demás también libran. Los eliminados pueden re-entrar con el puntaje del que libró con menos.
 export function computeState(pula) {
   const scores = {};
@@ -22,14 +23,15 @@ export function computeState(pula) {
 
   for (const ev of pula.events) {
     if (ev.type === 'round') {
+      const busted = new Set(ev.busted ?? []);
       for (const p of pula.players) {
         if (out[p]) continue;
-        if (p !== ev.winner) scores[p] -= Number(ev.deltas?.[p]) || 0;
+        if (p !== ev.winner && !busted.has(p)) scores[p] -= Number(ev.deltas?.[p]) || 0;
         stats[p].rounds++;
       }
       if (ev.winner && stats[ev.winner]) stats[ev.winner].handWins++;
 
-      const newlyOut = pula.players.filter((p) => !out[p] && scores[p] < 0);
+      const newlyOut = pula.players.filter((p) => !out[p] && p !== ev.winner && (busted.has(p) || scores[p] < 0));
       for (const p of newlyOut) {
         out[p] = true;
         stats[p].eliminated++;
@@ -101,8 +103,8 @@ export function settle(pulas) {
 }
 
 // Vista previa de una mano antes de guardarla.
-export function previewRound(pula, winner, deltas) {
-  const probe = { ...pula, events: [...pula.events, { type: 'round', winner, deltas }] };
+export function previewRound(pula, winner, deltas, busted = []) {
+  const probe = { ...pula, events: [...pula.events, { type: 'round', winner, deltas, busted }] };
   const before = computeState(pula);
   const after = computeState(probe);
   return {
