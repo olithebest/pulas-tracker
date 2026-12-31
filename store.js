@@ -21,13 +21,13 @@ const playerToRow = (p) => ({ id: p.id, name: p.name, deleted: !!p.deleted, upda
 const pulaFromRow = (r) => ({
   id: r.id, date: r.played_at, start: r.start_points, players: r.players, events: r.events,
   finished: r.finished, winner: r.winner_id, deleted: r.deleted, updatedAt: Number(r.updated_at),
-  maxOuts: r.max_outs, stake: r.stake,
+  maxOuts: r.max_outs, stake: r.stake, paid: r.paid,
   createdAt: Date.parse(r.created_at) || 0,
 });
 const pulaToRow = (p) => ({
   id: p.id, played_at: p.date, start_points: p.start, players: p.players, events: p.events,
   finished: p.finished, winner_id: p.winner ?? null, deleted: !!p.deleted, updated_at: p.updatedAt,
-  max_outs: p.maxOuts ?? 4, stake: p.stake ?? 20,
+  max_outs: p.maxOuts ?? 4, stake: p.stake ?? 20, paid: !!p.paid,
 });
 
 export async function createStore({ onRemoteChange = () => {}, onStatus = () => {} } = {}) {

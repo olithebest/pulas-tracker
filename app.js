@@ -1,6 +1,6 @@
 import { createStore, uuid } from './store.js';
 import {
-  computeState, suggestedReentry, autoWinner, previewRound, buildRanking, settle,
+  computeState, suggestedReentry, autoWinner, previewRound, buildRanking, settle, unpaid,
   START_POINTS, DEFAULT_MAX_OUTS, DEFAULT_STAKE,
 } from './logic.js';
 
@@ -9,7 +9,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const today = () => new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD en hora local
 const money = (n) => `${n < 0 ? '−' : ''}$${Math.abs(n)}`;
 
-const ui = { tab: 'ranking', year: String(new Date().getFullYear()), minGames: 3, openId: null, sessionDate: null, status: null, loggedIn: false };
+const ui = { tab: 'ranking', year: String(new Date().getFullYear()), minGames: 3, openId: null, status: null, loggedIn: false };
 let store, players = [], pulas = [];
 
 const nameOf = (id) => players.find((p) => p.id === id)?.name ?? '(borrado)';
@@ -211,30 +211,39 @@ function viewHistory() {
       <button class="btn sec sm" data-act="open" data-id="${p.id}">Ver</button></div>`).join('') || '<p class="mut">Sin pulas terminadas.</p>'}</div>`;
 }
 
-// Cuentas de una sentada: las pulas de una misma fecha.
+// Cuentas: todas las pulas terminadas que aún no se han cobrado (pueden ser de varias sentadas).
 function viewAccounts() {
-  const done = pulas.filter((p) => p.finished);
-  const dates = [...new Set(done.map((p) => p.date))].sort().reverse();
-  if (!dates.length) return '<div class="card"><h2>Cuentas</h2><p class="mut">Cuando termines una pula aparecerá aquí quién le debe a quién.</p></div>';
-  const date = dates.includes(ui.sessionDate) ? ui.sessionDate : dates[0];
-  const day = done.filter((p) => p.date === date).sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0));
-  const openToday = pulas.filter((p) => !p.finished && p.date === date).length;
-  const { net, transfers } = settle(day);
+  const pending = unpaid(pulas).sort((a, b) => String(a.date).localeCompare(String(b.date)) || (a.createdAt ?? 0) - (b.createdAt ?? 0));
+  const paidDates = [...new Set(pulas.filter((p) => p.finished && p.paid).map((p) => p.date))].sort().reverse();
+  const open = pulas.filter((p) => !p.finished).length;
+  const { net, transfers } = settle(pending);
   const ids = Object.keys(net).sort((a, b) => net[b] - net[a]);
+
+  const paidCard = paidDates.length ? `
+  <div class="card"><h2>Ya pagado</h2>
+    ${paidDates.map((d) => {
+      const n = pulas.filter((p) => p.finished && p.paid && p.date === d).length;
+      return `<div class="pay"><span>${esc(d)} <span class="mut">(${n} pula${n === 1 ? '' : 's'})</span></span><button class="btn sec sm" data-act="reopenPaid" data-date="${esc(d)}">Reabrir</button></div>`;
+    }).join('')}
+  </div>` : '';
+
+  if (!pending.length) {
+    return `<div class="card"><h2>Cuentas</h2><p class="mut">No hay nada pendiente. Cuando termines una pula aparecerá aquí quién le debe a quién.</p>${open ? `<p class="mut">Hay ${open} pula(s) en curso que todavía no cuentan.</p>` : ''}</div>${paidCard}`;
+  }
   return `
-  <div class="card">
-    <label class="field">Sentada del día <select data-bind="sessionDate">${dates.map((d) => `<option value="${d}" ${d === date ? 'selected' : ''}>${d}</option>`).join('')}</select></label>
-    ${openToday ? `<p class="mut">Hay ${openToday} pula(s) en curso que todavía no cuentan.</p>` : ''}
-  </div>
+  ${open ? `<p class="mut">Hay ${open} pula(s) en curso que todavía no cuentan.</p>` : ''}
   <div class="card"><h2>Quién le paga a quién</h2>
     ${transfers.length ? transfers.map((t) => `<div class="pay"><span><b>${esc(nameOf(t.from))}</b> le paga a <b>${esc(nameOf(t.to))}</b></span><span class="amt">${money(t.amount)}</span></div>`).join('') : '<p class="mut">Todos están a mano.</p>'}
+    <div class="row"><button class="btn" data-act="markPaid">✅ Marcar todo como pagado</button></div>
+    <p class="mut">Al pagar, las cuentas se limpian pero las pulas se quedan en el ranking y el historial.</p>
   </div>
   <div class="card"><h2>Balance</h2>
     ${ids.map((id) => `<div class="pay"><span>${esc(nameOf(id))}</span><span class="amt ${net[id] < 0 ? 'bad' : net[id] > 0 ? 'ok' : ''}">${net[id] > 0 ? '+' : ''}${money(net[id])}</span></div>`).join('')}
   </div>
-  <div class="card"><h2>Pulas del día</h2>
-    ${day.map((p, i) => `<div class="pay"><span>#${i + 1} <span class="crown">🏆</span> ${esc(nameOf(p.winner))} <span class="mut">(${p.players.length} jugadores)</span></span><span class="amt ok">+${money(stakeOf(p) * (p.players.length - 1))}</span></div>`).join('')}
-  </div>`;
+  <div class="card"><h2>Pulas pendientes</h2>
+    ${pending.map((p) => `<div class="pay"><span>${esc(p.date)} · <span class="crown">🏆</span> ${esc(nameOf(p.winner))} <span class="mut">(${p.players.length} jugadores)</span></span><span class="amt ok">+${money(stakeOf(p) * (p.players.length - 1))}</span></div>`).join('')}
+  </div>
+  ${paidCard}`;
 }
 
 function render() {
@@ -281,6 +290,13 @@ document.addEventListener('click', (ev) => {
   else if (act === 'open') { ui.openId = id; render(); }
   else if (act === 'back') { ui.openId = null; render(); }
   else if (act === 'syncNow') { store.sync().then(() => toast('Sincronizado')); }
+  else if (act === 'markPaid') {
+    const list = unpaid(pulas);
+    if (confirm(`¿Marcar como pagadas ${list.length} pula(s)? Las cuentas quedarán en cero.`)) run(async () => { for (const p of list) await savePula({ ...p, paid: true }); });
+  } else if (act === 'reopenPaid') {
+    const list = pulas.filter((p) => p.finished && p.paid && p.date === el.dataset.date);
+    run(async () => { for (const p of list) await savePula({ ...p, paid: false }); });
+  }
   else if (act === 'signout') { store.signOut().then(() => { ui.loggedIn = false; render(); }); }
   else if (act === 'delPlayer') { if (confirm('¿Borrar jugador?')) run(() => store.deletePlayer(id)); }
   else if (act === 'delPula') { if (confirm('¿Borrar esta pula?')) { ui.openId = null; run(() => store.deletePula(id)); } }
@@ -302,7 +318,6 @@ document.addEventListener('change', (ev) => {
   const b = ev.target.dataset.bind;
   if (b === 'year') { ui.year = ev.target.value; render(); }
   if (b === 'minGames') { ui.minGames = Math.max(0, Number(ev.target.value) || 0); render(); }
-  if (b === 'sessionDate') { ui.sessionDate = ev.target.value; render(); }
 });
 
 document.addEventListener('submit', async (ev) => {

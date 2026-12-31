@@ -72,6 +72,9 @@ export function pulaPayments(pula) {
   return pula.players.filter((p) => p !== pula.winner).map((from) => ({ from, to: pula.winner, amount }));
 }
 
+// Pulas terminadas que todavía no se han cobrado.
+export const unpaid = (pulas) => pulas.filter((p) => p.finished && !p.paid);
+
 // Balance neto por jugador y la lista mínima de pagos para saldar varias pulas (una sentada).
 export function settle(pulas) {
   const net = {};

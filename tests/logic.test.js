@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { computeState, previewRound, suggestedReentry, buildRanking, mergeRecords, settle } from '../logic.js';
+import { computeState, previewRound, suggestedReentry, buildRanking, mergeRecords, settle, unpaid } from '../logic.js';
 
 const pula = (events, players = ['a', 'b', 'c']) => ({ players, start: 100, events, finished: false });
 const round = (winner, deltas) => ({ type: 'round', winner, deltas });
@@ -51,6 +51,13 @@ s = settle([f('a', ['a', 'b', 'c'], 20), f('b', ['a', 'b', 'c'], 20), f('c', ['a
 assert.deepEqual(s.transfers, []);
 assert.equal(settle([{ ...f('a', ['a', 'b'], 20), finished: false }]).transfers.length, 0);
 assert.equal(settle([f('a', ['a', 'b'])]).net.b, -20);
+
+// Las pulas pagadas salen de las cuentas pero no del ranking.
+const paidPula = { ...f('a', ['a', 'b'], 20), paid: true };
+const pend = unpaid([paidPula, f('b', ['a', 'b'], 20), { ...f('a', ['a', 'b'], 20), finished: false }]);
+assert.equal(pend.length, 1);
+assert.deepEqual(settle(pend).transfers, [{ from: 'a', to: 'b', amount: 20 }]);
+assert.equal(buildRanking([{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }], [{ ...paidPula, date: '2026-03-01' }], 2026)[0].wins, 1);
 
 // Vista previa no modifica la pula.
 const pv = previewRound(pula([]), 'a', { a: 0, b: 150, c: 5 });
